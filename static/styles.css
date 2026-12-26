@@ -307,16 +307,56 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
 .cleared { text-align: center; color: var(--muted); }
 .cleared .quiet-btn { margin-left: .5rem; }
 
+/* Saving, and what's been saved. */
+.saveform { max-width: 32rem; margin: 0 0 2rem; }
+.saveform[hidden], .saved[hidden] { display: none; }
+.saveform label { display: block; margin-bottom: .4rem; color: var(--muted); font-size: .875rem; }
+.saverow { display: flex; gap: .5rem; }
+.saverow input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 .8rem; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit;
+}
+#saveBtn { flex: none; min-width: 9rem; min-height: 44px; padding: 0 1rem; border-radius: 8px; font-family: inherit; }
+#saveBtn:disabled { cursor: default; opacity: 1; background: var(--open); color: var(--muted); }
+#saveBtn:active:not(:disabled) { transform: scale(.97); }
+.saverow input:focus-visible, #saveBtn:focus-visible, .opensaved:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.savenote { min-height: 1.4rem; margin: .4rem 0 0; color: var(--muted); font-size: .9rem; }
+.savenote.error { color: #ff7b72; }
+.saved { margin-top: 3rem; }
+.saved h2 { margin: 0 0 .5rem; font-size: 1.15rem; }
+.saved ul { margin: 0; padding: 0; list-style: none; }
+.saved li { display: flex; align-items: center; gap: .5rem; padding: .5rem 0; border-top: 1px solid var(--border); }
+.opensaved {
+  flex: 1; min-width: 0; min-height: 44px; padding: .25rem 0; border-radius: 4px; background: none; color: var(--text);
+  font-family: inherit; text-align: left; touch-action: manipulation;
+}
+.savedname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.current .savedname { color: var(--accent); }
+.savedinfo { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
+
 /* One grid per phrase, so a pause in the playing starts a new line. */
 .keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 .phrase + .phrase { margin-top: 1.5rem; }
-.phrase .note { grid-column: auto; cursor: pointer; scroll-margin: 9rem 0 1rem; }
+.phrase .note { grid-column: auto; cursor: pointer; scroll-margin: 9rem 0 10rem; }
 .phrase .selected { border-color: var(--text); }
+
+/* Changing one note: pitch on the left, adding and removing on the right. */
+.notebar {
+  position: sticky; bottom: 0; z-index: 10; margin-top: 1.5rem;
+  padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem;
+  background: var(--bg); border-top: 1px solid var(--border);
+}
+.pitch, .noteedits { display: flex; align-items: center; gap: .5rem; }
+.pitch strong { min-width: 4rem; text-align: center; font-size: 1.5rem; line-height: 1; color: var(--accent); }
+.pitch .noct { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.pitch .quiet-btn { font-variant-numeric: tabular-nums; }
 .phrase .active { border-color: var(--accent); }
 .unreachable .nname, .unreachable .valves { opacity: .5; }
 
 @media (hover: hover) and (pointer: fine) {
   .choices label:hover input:not(:checked) + span, .keyform select:hover, .keygrid .note:hover, .quiet-btn:not(:disabled):hover { border-color: var(--accent); }
+  .opensaved:hover .savedname { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 640px) {
   .keyform { gap: 1rem; }
@@ -333,6 +373,9 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
   .keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
   .keygrid.phrase .valve { width: 15px; }
   .octaves { flex: 1 0 100%; }
+  .pitch, .noteedits { flex: 1 0 100%; flex-wrap: wrap; gap: .25rem; }
+  .pitch .quiet-btn, .noteedits .quiet-btn { flex: 1 1 auto; padding: 0 .4rem; }
+  .noteedits .quiet-btn { padding: 0 .2rem; font-size: .85rem; }
   .listenbar { gap: 1rem; }
   .listenbar.listening .listenctl, .now { flex: 1; width: auto; min-width: 0; }
   .now .note { column-gap: .5rem; }
@@ -345,5 +388,5 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
   .keygrid .nname { font-size: 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choices label:active span, .keygrid .note:active, #listenBtn:active, .quiet-btn:active:not(:disabled) { transform: none; }
+  .choices label:active span, .keygrid .note:active, #listenBtn:active, #saveBtn:active:not(:disabled), .quiet-btn:active:not(:disabled) { transform: none; }
 }

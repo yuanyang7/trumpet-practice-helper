@@ -23,11 +23,25 @@
   </div>
   <p class="status" id="status" role="status"></p>
 
+  <form class="saveform" id="saveForm" autocomplete="off" hidden>
+    <label for="title">Melody name</label>
+    <div class="saverow">
+      <input type="text" id="title" name="title" maxlength="120" enterkeyhint="done">
+      <button type="submit" id="saveBtn">Save melody</button>
+    </div>
+    <p class="savenote" id="saveNote" role="status"></p>
+  </form>
+
   <div id="results"></div>
 
   <p class="keylegend" id="legend" hidden>Press the filled valves; 1 is the one closest to you.
     The blue name is the note you played. A pause in your playing starts a new line.
-    Tap a note to hear it. If it was misheard, press Remove note.</p>
+    Tap a note to hear it, change it, remove it, or add another beside it.</p>
+
+  <section class="saved" id="saved" hidden>
+    <h2>Saved melodies</h2>
+    <ul></ul>
+  </section>
 </main>
 
 <script src="/static/shared.js"></script>

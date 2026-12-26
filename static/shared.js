@@ -1,15 +1,17 @@
 /* Shared logic for all the pages, served by Flask on the Mac. Handles:
-   rendering an analysis result, scale playback, and saved songs. The song pages must contain #results and #status elements. */
+   rendering an analysis result, scale playback, and what's saved on
+   the Mac. The song pages must contain #results and #status elements. */
 
 /* ---------------- Saved songs ----------------
    Stored on the Mac (see store.py). A row is:
      { id, title, video_id, data, created_at }
    where `data` is the full analysis JSON the app renders. */
 const Songs = {
+  path: '/api/songs',
   async request(method, path, body) {
     let r;
     try {
-      r = await fetch('/api/songs' + path, {
+      r = await fetch(this.path + path, {
         method,
         headers: body ? { 'Content-Type': 'application/json' } : {},
         body: body ? JSON.stringify(body) : undefined,
@@ -20,8 +22,10 @@ const Songs = {
     if (r.status === 204) return null;
     const out = await r.json().catch(() => null);
     if (!r.ok || out === null) {
-      throw new Error((out && out.error)
+      const err = new Error((out && out.error)
         || `The app on your Mac isn't responding (${r.status}). Start it, then reload this page.`);
+      err.status = r.status;
+      throw err;
     }
     return out;
   },
@@ -30,6 +34,13 @@ const Songs = {
   save(song) { return this.request('POST', '', song); },
   update(id, data) { return this.request('PATCH', '/' + encodeURIComponent(id), { data }); },
   remove(id) { return this.request('DELETE', '/' + encodeURIComponent(id)); },
+};
+
+// Melodies from the /play page: { id, title, data: { notes, octaves }, ... }.
+const Melodies = {
+  ...Songs,
+  path: '/api/melodies',
+  update(id, melody) { return this.request('PATCH', '/' + encodeURIComponent(id), melody); },
 };
 
 /* ---------------- Rendering ---------------- */
