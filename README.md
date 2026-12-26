@@ -20,6 +20,10 @@ Everything runs on your Mac, and your phone reaches it over Tailscale.
 - **Fingerings by key** (`/keys`, `templates/keys.html`, `static/keys.js`): no song
   needed. Pick a key and scale to see the fingering of every note in it across the
   trumpet's range. The key can be a trumpet (written) key or a concert key.
+- **Play a melody** (`/play`, `templates/play.html`, `static/play.js`): play a tune on
+  another instrument, or sing it, near the microphone. Each note shows up as you play
+  it, with its trumpet fingering. If the tune doesn't fit the trumpet's range it's moved
+  by octaves, and you can move it yourself. The last melody is kept in that browser.
 - **Add a song** (`/add`, `templates/index.html`): paste a YouTube link →
   **Analyze** → **💾 Save**. This works from your phone too; the Mac does the work.
 
@@ -81,6 +85,8 @@ is published on Tailscale, because it exposes a code console in the browser).
 - `key_detection.py` — computes a chromagram with `librosa` and finds the best-fitting
   key via the Krumhansl-Schmuckler key-finding algorithm.
 - `fingerings.py` — standard Bb-trumpet fingering chart + scale generation.
+- `static/pitch.js` — hears a melody live in the browser (YIN pitch detection plus
+  note splitting), fed by `static/mic-worklet.js`. The sound never leaves the device.
 - `store.py` — saved songs in SQLite.
 - `app.py` — Flask server for the pages and the `/api/songs` API.
 
@@ -89,5 +95,9 @@ is published on Tailscale, because it exposes a code console in the browser).
 - Key detection is statistical. It's reliable for clearly tonal music but can be
   off by a related key (e.g. relative major/minor) for ambiguous or heavily
   produced tracks. The confidence score reflects this.
+- **Play a melody** hears one note at a time, not chords. Heavy echo or a held piano
+  pedal makes notes overlap, which it can mishear; tap a wrong note and remove it.
+- The microphone only works on `localhost` or an https address, so on your phone use the
+  Tailscale one.
 - Fingerings are the primary/standard ones; many notes have valid alternates.
 - Range shown is the trumpet's practical written range (F#3–C6).

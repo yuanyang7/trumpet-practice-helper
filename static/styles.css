@@ -17,7 +17,7 @@ body {
 header { text-align: center; padding: 2.5rem 1rem 1.5rem; }
 h1 { margin: 0 0 .3rem; font-size: 1.9rem; }
 h1 .emoji { filter: saturate(1.2); }
-header p { color: var(--muted); margin: 0; }
+header p { color: var(--muted); margin: 0; text-wrap: balance; }
 .pagenav a { display: inline-block; padding: .7rem 1rem; }
 .pagenav a, .status a { color: var(--accent); text-underline-offset: 3px; }
 .pagenav a:focus-visible, .status a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -264,8 +264,59 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
 .keygrid .note:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .keylegend { max-width: 60ch; margin: 1.5rem 0 0; color: var(--muted); font-size: .9rem; }
 
+/* ---------------- Play a melody (/play) ---------------- */
+.listenbar { display: flex; align-items: center; justify-content: center; gap: 1.5rem; }
+.listenbar.listening {
+  position: sticky; top: 0; z-index: 10; padding: .75rem 0;
+  background: var(--bg); border-bottom: 1px solid var(--border);
+}
+.listenctl { flex: none; width: 13rem; }
+#listenBtn { width: 100%; min-height: 52px; padding: 0 1rem; font-family: inherit; touch-action: manipulation; }
+#listenBtn.listening { background: var(--open); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-dim); }
+#listenBtn:active { transform: scale(.97); }
+#listenBtn:focus-visible, .quiet-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.level { height: 6px; margin-top: .75rem; border-radius: 3px; background: var(--open); overflow: hidden; }
+.level span { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.level[hidden], .now[hidden], .melodytools[hidden], .keylegend[hidden] { display: none; }
+
+/* The note being played, big enough to read from a music stand. */
+.now { width: 13rem; height: 6.5rem; display: flex; align-items: center; justify-content: center; }
+.now p { margin: 0; color: var(--muted); }
+.now .note {
+  width: 100%; padding: 0; border: 0; background: none; text-align: left;
+  display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: center;
+}
+.now .nname { grid-row: 1; align-self: end; font-size: 2.75rem; line-height: 1; color: var(--accent); }
+.now .noct { font-size: 1.25rem; }
+.now .concert { grid-row: 2; align-self: start; margin-top: .4rem; font-size: .9rem; }
+.now .valves { grid-column: 2; grid-row: 1 / 3; margin: 0; gap: 6px; }
+.now .valve { width: 30px; height: 60px; border-radius: 15px; font-size: .9rem; padding-bottom: 6px; }
+.now .hint { display: none; }
+.now .unreachable .hint { display: block; grid-column: 1 / 3; color: var(--muted); font-size: .9rem; }
+
+.quiet-btn {
+  min-height: 44px; padding: 0 1rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--text); font-family: inherit; font-size: .9rem; touch-action: manipulation;
+}
+.quiet-btn:active:not(:disabled) { transform: scale(.97); }
+.quiet-btn:disabled { cursor: default; }
+.melodytools { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+.octaves { display: flex; align-items: center; margin-right: auto; }
+.octaves span { min-width: 7.5rem; text-align: center; font-size: .9rem; }
+.octaves .quiet-btn { width: 44px; padding: 0; font-size: 1.1rem; }
+.cleared { text-align: center; color: var(--muted); }
+.cleared .quiet-btn { margin-left: .5rem; }
+
+/* One grid per phrase, so a pause in the playing starts a new line. */
+.keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.phrase + .phrase { margin-top: 1.5rem; }
+.phrase .note { grid-column: auto; cursor: pointer; scroll-margin: 9rem 0 1rem; }
+.phrase .selected { border-color: var(--text); }
+.phrase .active { border-color: var(--accent); }
+.unreachable .nname, .unreachable .valves { opacity: .5; }
+
 @media (hover: hover) and (pointer: fine) {
-  .choices label:hover input:not(:checked) + span, .keyform select:hover, .keygrid .note:hover { border-color: var(--accent); }
+  .choices label:hover input:not(:checked) + span, .keyform select:hover, .keygrid .note:hover, .quiet-btn:not(:disabled):hover { border-color: var(--accent); }
 }
 @media (max-width: 640px) {
   .keyform { gap: 1rem; }
@@ -279,11 +330,20 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
   .keygrid .valve { width: 13px; height: 24px; border-width: 1px; }
   .wide .keygrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .wide .keygrid .note { grid-column: var(--col-narrow); grid-row: var(--row-narrow); }
+  .keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .keygrid.phrase .valve { width: 15px; }
+  .octaves { flex: 1 0 100%; }
+  .listenbar { gap: 1rem; }
+  .listenbar.listening .listenctl, .now { flex: 1; width: auto; min-width: 0; }
+  .now .note { column-gap: .5rem; }
+  .now .nname { font-size: 2.25rem; }
+  .now .valves { gap: 4px; }
+  .now .valve { width: 24px; height: 52px; }
 }
 @media (max-width: 360px) {
   .keygrid .valve { width: 11px; }
   .keygrid .nname { font-size: 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choices label:active span, .keygrid .note:active { transform: none; }
+  .choices label:active span, .keygrid .note:active, #listenBtn:active, .quiet-btn:active:not(:disabled) { transform: none; }
 }

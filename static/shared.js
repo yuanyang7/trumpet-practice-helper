@@ -1,6 +1,5 @@
-/* Shared logic for the practice page and the add-a-song page, both served by
-   Flask on the Mac. Handles: rendering an analysis result, scale playback, and
-   saved songs. Both pages must contain #results and #status elements. */
+/* Shared logic for all the pages, served by Flask on the Mac. Handles:
+   rendering an analysis result, scale playback, and saved songs. The song pages must contain #results and #status elements. */
 
 /* ---------------- Saved songs ----------------
    Stored on the Mac (see store.py). A row is:
@@ -62,6 +61,32 @@ function altDiagram(alternates) {
     return `<div class="valves">${cells}</div>`;
   }).join('');
   return `<div class="alt"><div class="alt-label">alt</div>${diagrams}</div>`;
+}
+
+const pretty = name => name[0] + name.slice(1).replace('#', '♯').replace('b', '♭');
+
+// One note as a button: its name, what it sounds as, and the valves to press.
+// `n` is { pc, pitchOctave, name, octave, valves, alternates }; valves is null
+// for a note the trumpet can't reach.
+function noteCard(n, concertName, { tonic = false, style = '', tag = 'button' } = {}) {
+  const pressed = n.valves || [];
+  const alt = n.alternates.map(v => v.join('-')).join(' or ');
+  let fingering = pressed.length ? `valves ${pressed.join(' and ')}` : 'open, no valves';
+  let hint = pressed.length === 0 ? 'open' : (alt ? `or ${alt}` : '');
+  if (n.valves === null) {
+    hint = n.pitchOctave < BASE_OCTAVE ? 'too low' : 'too high';
+    fingering = `${hint} for trumpet`;
+  }
+  const valves = [1, 2, 3].map(v =>
+    `<span class="valve${pressed.includes(v) ? ' on' : ''}">${v}</span>`).join('');
+  const label = `${pretty(n.name)}${n.octave}, ${fingering}${alt ? `, or valve ${alt}` : ''}, sounds ${pretty(concertName)}`;
+  return `<${tag}${tag === 'button' ? ' type="button"' : ''} class="note${tonic ? ' tonic' : ''}${n.valves === null ? ' unreachable' : ''}"
+      data-pc="${n.pc}" data-oct="${n.pitchOctave}" aria-label="${label}" style="${style}">
+    <span class="nname">${pretty(n.name)}<span class="noct">${n.octave}</span></span>
+    <span class="concert"><span class="sounds">sounds </span><b>${pretty(concertName)}</b></span>
+    <span class="valves">${valves}</span>
+    <span class="hint">${hint}</span>
+  </${tag}>`;
 }
 
 /* ---------------- Music theory (mirrors fingerings.py) ----------------

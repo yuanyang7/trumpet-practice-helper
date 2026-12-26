@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play a Melody, Get Trumpet Fingerings</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <h1><span class="emoji">🎺</span> Play a Melody</h1>
+  <p>Play or sing it one note at a time, and see how to finger it on trumpet.</p>
+  <nav class="pagenav"><a href="/">Practice saved songs</a><a href="/keys">Fingerings by key</a><a href="/add">Add a song</a></nav>
+</header>
+
+<main class="wrap">
+  <div class="listenbar" id="listenbar">
+    <div class="listenctl">
+      <button type="button" id="listenBtn">Start listening</button>
+      <div class="level" id="level" aria-hidden="true" hidden><span></span></div>
+    </div>
+    <div class="now" id="now" aria-hidden="true" hidden></div>
+  </div>
+  <p class="status" id="status" role="status"></p>
+
+  <div id="results"></div>
+
+  <p class="keylegend" id="legend" hidden>Press the filled valves; 1 is the one closest to you.
+    The blue name is the note you played. A pause in your playing starts a new line.
+    Tap a note to hear it. If it was misheard, press Remove note.</p>
+</main>
+
+<script src="/static/shared.js"></script>
+<script src="/static/pitch.js"></script>
+<script src="/static/play.js"></script>
+</body>
+</html>
