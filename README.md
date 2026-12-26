@@ -11,12 +11,15 @@ It shows:
 - For each scale: **primary + alternate fingerings**, and a **▶ Play** button
   that synthesizes the scale (Web Audio API) with a synced note highlight.
 
-## Two pages
+## Pages
 
 Everything runs on your Mac, and your phone reaches it over Tailscale.
 
 - **Practice** (`/`, `templates/practice.html`) lists your saved songs and shows
   the fingering charts, scale playback and trumpet line.
+- **Fingerings by key** (`/keys`, `templates/keys.html`, `static/keys.js`): no song
+  needed. Pick a key and scale to see the fingering of every note in it across the
+  trumpet's range. The key can be a trumpet (written) key or a concert key.
 - **Add a song** (`/add`, `templates/index.html`): paste a YouTube link →
   **Analyze** → **💾 Save**. This works from your phone too; the Mac does the work.
 
