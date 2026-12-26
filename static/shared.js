@@ -1,55 +1,36 @@
-/* Shared logic for both the processing page (Mac/Flask) and the practice page
-   (Vercel/static). Handles: rendering an analysis result, scale playback, and
-   talking to Supabase for saved songs. Both pages must define window.CONFIG
-   (see config.js) and contain #results and #status elements. */
+/* Shared logic for the practice page and the add-a-song page, both served by
+   Flask on the Mac. Handles: rendering an analysis result, scale playback, and
+   saved songs. Both pages must contain #results and #status elements. */
 
-/* ---------------- Supabase (saved songs) ----------------
-   We talk to Supabase's built-in REST API (PostgREST) directly with fetch, so
-   there's no SDK to load and the page works offline-cached. A row is:
+/* ---------------- Saved songs ----------------
+   Stored on the Mac (see store.py). A row is:
      { id, title, video_id, data, created_at }
    where `data` is the full analysis JSON the app renders. */
-const SB = {
-  get url() { return window.CONFIG.SUPABASE_URL.replace(/\/$/, ''); },
-  get key() { return window.CONFIG.SUPABASE_ANON_KEY; },
-  headers(extra) {
-    return Object.assign(
-      { apikey: this.key, Authorization: 'Bearer ' + this.key, 'Content-Type': 'application/json' },
-      extra || {}
-    );
+const Songs = {
+  async request(method, path, body) {
+    let r;
+    try {
+      r = await fetch('/api/songs' + path, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (_) {
+      throw new Error("Can't reach your Mac. Check that it's awake, the app is running, and Tailscale is connected, then try again.");
+    }
+    if (r.status === 204) return null;
+    const out = await r.json().catch(() => null);
+    if (!r.ok || out === null) {
+      throw new Error((out && out.error)
+        || `The app on your Mac isn't responding (${r.status}). Start it, then reload this page.`);
+    }
+    return out;
   },
-  configured() {
-    return this.url && this.key && !this.url.includes('YOUR-') && !this.key.includes('YOUR-');
-  },
-  async list() {
-    const r = await fetch(`${this.url}/rest/v1/songs?select=*&order=created_at.desc`, { headers: this.headers() });
-    if (!r.ok) throw new Error(`Supabase list failed (${r.status}): ${await r.text()}`);
-    return r.json();
-  },
-  async save(item) {
-    // Upsert on video_id so re-analyzing a song updates its row instead of duplicating.
-    const r = await fetch(`${this.url}/rest/v1/songs?on_conflict=video_id`, {
-      method: 'POST',
-      headers: this.headers({ Prefer: 'resolution=merge-duplicates,return=representation' }),
-      body: JSON.stringify(item),
-    });
-    if (!r.ok) throw new Error(`Supabase save failed (${r.status}): ${await r.text()}`);
-    return (await r.json())[0];
-  },
-  async update(id, fields) {
-    const r = await fetch(`${this.url}/rest/v1/songs?id=eq.${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: this.headers({ Prefer: 'return=representation' }),
-      body: JSON.stringify(fields),
-    });
-    if (!r.ok) throw new Error(`Supabase update failed (${r.status}): ${await r.text()}`);
-    return (await r.json())[0];
-  },
-  async remove(id) {
-    const r = await fetch(`${this.url}/rest/v1/songs?id=eq.${encodeURIComponent(id)}`, {
-      method: 'DELETE', headers: this.headers(),
-    });
-    if (!r.ok) throw new Error(`Supabase delete failed (${r.status}): ${await r.text()}`);
-  },
+  list() { return this.request('GET', ''); },
+  // Saving a song that's already there (same video_id) updates it.
+  save(song) { return this.request('POST', '', song); },
+  update(id, data) { return this.request('PATCH', '/' + encodeURIComponent(id), { data }); },
+  remove(id) { return this.request('DELETE', '/' + encodeURIComponent(id)); },
 };
 
 /* ---------------- Rendering ---------------- */
@@ -694,15 +675,13 @@ async function playTabNote(idx) {
 
 // POST a transcription request to the Flask backend, then store the result on
 // the song and re-render. `whole` sweeps the whole track; otherwise the current
-// loop-bar range is used. Needs ANALYZE_API to reach the Mac (same origin on the
-// processing page; the practice page can point at the Mac).
+// loop-bar range is used.
 async function runTranscribe(btn, whole) {
   const data = window._lastResult;
   if (!data || !data.video_id) return;
   const valInt = (id, dflt) => Math.max(1, parseInt((document.getElementById(id) || {}).value, 10) || dflt);
   const fromBar = whole ? 1 : valInt('barFrom', 1);
   const toBar = whole ? 1 : Math.max(fromBar, valInt('barTo', fromBar));
-  const api = (window.CONFIG.ANALYZE_API || '').replace(/\/$/, '');
   const m = songMeta();
 
   const other = document.getElementById(whole ? 'tabTranscribe' : 'tabWhole');
@@ -716,7 +695,7 @@ async function runTranscribe(btn, whole) {
   }
 
   try {
-    const res = await fetch(api + '/transcribe', {
+    const res = await fetch('/transcribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -13,31 +13,29 @@ It shows:
 
 ## Two pages
 
-The app is split into two pages so you can practice from your phone:
+Everything runs on your Mac, and your phone reaches it over Tailscale.
 
-- **Processing page** — `templates/index.html`, served by Flask on your Mac
-  (`http://127.0.0.1:5001`). Paste a YouTube link → **Analyze** → **💾 Save**.
-  Saving writes the result to **Supabase**. Analysis must run here because it
-  needs `yt-dlp`/`ffmpeg`/`librosa`.
-- **Practice page** — `static/practice.html`, a static page you deploy to
-  **Vercel**. It lists your saved songs straight from Supabase and shows the
-  fingering charts + scale playback. Open this on your phone, anywhere — it
-  works even when your Mac is off.
+- **Practice** (`/`, `templates/practice.html`) lists your saved songs and shows
+  the fingering charts, scale playback and trumpet line.
+- **Add a song** (`/add`, `templates/index.html`): paste a YouTube link →
+  **Analyze** → **💾 Save**. This works from your phone too; the Mac does the work.
 
-Shared rendering/playback/Supabase code lives in `static/shared.js`; styling in
-`static/styles.css`.
+Songs are saved in `data/songs.db`, a SQLite file that git ignores. It's the only
+copy, so include it in your backups. Shared rendering/playback code lives in
+`static/shared.js`; styling in `static/styles.css`.
 
-### One-time setup (Supabase + Vercel)
+## From your phone (Tailscale)
 
-1. **Supabase table.** In your project, open SQL Editor and run
-   [`supabase_schema.sql`](supabase_schema.sql).
-2. **Credentials.** Copy your Project URL and anon key from Supabase
-   (Settings → API) into [`static/config.js`](static/config.js).
-3. **Deploy the practice page.** `vercel deploy` from the repo root (see
-   [`vercel.json`](vercel.json)). The deployed `/` serves the practice page.
-   Set the Vercel project's Framework Preset to **Other** if asked.
+With the app running, publish it to your own Tailscale devices once:
 
-Now: add songs on the Mac, practice them from the Vercel URL on your phone.
+```bash
+scripts/tailscale-serve.sh        # prints the https://<mac>.<tailnet>.ts.net:5443 address
+scripts/tailscale-serve.sh off    # stop
+```
+
+Open that address on your phone with Tailscale connected. The address stays set up
+across reboots, but the Mac has to be awake with the app running. It uses its own
+https port, 5443 (`TRUMPET_HTTPS_PORT` to change it).
 
 ## Requirements
 
@@ -70,7 +68,9 @@ back to "Krumhansl-Schmuckler" only.
 ./venv/bin/python app.py
 ```
 
-Then open http://127.0.0.1:5001 and paste a YouTube URL.
+Then open http://127.0.0.1:5001. Set `TRUMPET_PORT` to use another port, or
+`TRUMPET_DEBUG=1` for Flask's debug mode while developing (turn it off when the app
+is published on Tailscale, because it exposes a code console in the browser).
 
 ## How it works
 
@@ -78,7 +78,8 @@ Then open http://127.0.0.1:5001 and paste a YouTube URL.
 - `key_detection.py` — computes a chromagram with `librosa` and finds the best-fitting
   key via the Krumhansl-Schmuckler key-finding algorithm.
 - `fingerings.py` — standard Bb-trumpet fingering chart + scale generation.
-- `app.py` — Flask server; `templates/index.html` is the UI.
+- `store.py` — saved songs in SQLite.
+- `app.py` — Flask server for the pages and the `/api/songs` API.
 
 ## Notes & limitations
 
