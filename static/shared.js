@@ -70,7 +70,11 @@ function altDiagram(alternates) {
    reach anyway). */
 const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-const FLAT_TONICS = new Set([1, 3, 5, 6, 8, 10]); // Db, Eb, F, Gb, Ab, Bb
+// Keys (by tonic pitch class) written with flats; the rest use sharps.
+const FLAT_KEYS = {
+  major: new Set([1, 3, 5, 8, 10]),    // Db, Eb, F, Ab, Bb
+  minor: new Set([0, 2, 3, 5, 7, 10]), // C, D, Eb, F, G, Bb
+};
 
 // Dropdown labels for picking a key root, indexed by pitch class 0-11.
 const ROOT_OPTIONS = ['C', 'C#/Db', 'D', 'D#/Eb', 'E', 'F', 'F#/Gb', 'G', 'G#/Ab', 'A', 'A#/Bb', 'B'];
@@ -107,13 +111,49 @@ function spell(pc, preferFlats) {
   return (preferFlats ? FLAT_NAMES : SHARP_NAMES)[((pc % 12) + 12) % 12];
 }
 
+function usesFlats(tonicPc, mode) {
+  return FLAT_KEYS[mode === 'major' ? 'major' : 'minor'].has(((tonicPc % 12) + 12) % 12);
+}
+
+function tonicName(tonicPc, mode) {
+  return spell(tonicPc, usesFlats(tonicPc, mode));
+}
+
+const LETTERS = 'CDEFGAB';
+
+// Which letter (counted from the tonic's) each scale step is written on, so a
+// scale reads the way it's printed: E minor has F#, not Gb.
+const SCALE_LETTERS = {
+  'Major Pentatonic': [0, 1, 2, 4, 5],
+  'Minor Pentatonic': [0, 2, 3, 4, 6],
+  'Blues': [0, 2, 3, 4, 4, 6],
+};
+const SEVEN_LETTERS = [0, 1, 2, 3, 4, 5, 6];
+
+// Names for each step of a scale, in order: [{ name, shift }], where shift is
+// the accidental in semitones (needed to number octaves: Cb5 is the key of B4).
+function spellScale(tonicPc, mode, scaleName) {
+  const tonic = tonicName(tonicPc, mode);
+  const letters = SCALE_LETTERS[scaleName] || SEVEN_LETTERS;
+  return SCALE_FORMULAS[scaleName].map((semitones, i) => {
+    const pc = (tonicPc + semitones) % 12;
+    if (scaleName !== 'Chromatic') {
+      const letter = LETTERS[(LETTERS.indexOf(tonic[0]) + letters[i]) % 7];
+      const shift = ((pc - SEMITONES[letter] + 18) % 12) - 6;
+      if (shift === 0) return { name: letter, shift };
+      if (shift === 1) return { name: letter + '#', shift };
+      if (shift === -1) return { name: letter + 'b', shift };
+    }
+    // Chromatic, or a double sharp/flat: use the plain name.
+    return { name: spell(pc, usesFlats(tonicPc, mode)), shift: 0 };
+  });
+}
+
+// [primary, alternates], or [null, []] outside the playable range. No borrowing
+// from another octave: the same note there is often fingered differently.
 function fingeringFor(pc, octave) {
-  const name = SHARP_NAMES[((pc % 12) + 12) % 12];
-  for (const oct of [octave, octave - 1, octave + 1]) {
-    const combos = FINGERING_CHART[`${name}${oct}`];
-    if (combos) return [combos[0], combos.slice(1)];
-  }
-  return [null, []];
+  const combos = FINGERING_CHART[`${SHARP_NAMES[((pc % 12) + 12) % 12]}${octave}`];
+  return combos ? [combos[0], combos.slice(1)] : [null, []];
 }
 
 function transposeForTrumpet(concertPc) {
@@ -121,7 +161,7 @@ function transposeForTrumpet(concertPc) {
 }
 
 function keyName(pc, mode) {
-  return `${spell(pc, FLAT_TONICS.has(((pc % 12) + 12) % 12) || mode === 'minor')} ${mode}`;
+  return `${tonicName(pc, mode)} ${mode}`;
 }
 
 // Splits "E minor" -> { pc: 4, mode: 'minor' }.
@@ -131,9 +171,8 @@ function parseKey(keyStr) {
 }
 
 function buildScales(tonicPc, mode, startOctave = 4) {
-  const preferFlats = FLAT_TONICS.has(tonicPc % 12) || mode === 'minor';
-  const concertTonic = (tonicPc - 2 + 12) % 12;
-  const concertFlats = FLAT_TONICS.has(concertTonic % 12) || mode === 'minor';
+  const preferFlats = usesFlats(tonicPc, mode);
+  const concertFlats = usesFlats(tonicPc - 2, mode);
   const scaleNames = SCALES_FOR_MODE[mode === 'major' ? 'major' : 'minor'];
 
   function makeNote(pc, octave) {
@@ -187,23 +226,37 @@ function scalePcs(tonicPc, scaleName) {
   return new Set(SCALE_FORMULAS[scaleName].map(s => (tonicPc + s) % 12));
 }
 
+// Written and concert names for all 12 pitch classes, spelled for the selected
+// scale (notes outside it follow the key's sharps or flats).
+function gridNames(tonicPc, mode, scaleName) {
+  const nameAll = tonic => {
+    const names = SHARP_NAMES.map((_, pc) => ({ name: spell(pc, usesFlats(tonic, mode)), shift: 0 }));
+    spellScale(tonic, mode, scaleName).forEach((n, i) => {
+      names[(tonic + SCALE_FORMULAS[scaleName][i]) % 12] = n;
+    });
+    return names;
+  };
+  const written = nameAll(tonicPc);
+  const concert = nameAll((tonicPc + 10) % 12);
+  return written.map((n, pc) => ({ ...n, concert: concert[(pc + 10) % 12].name }));
+}
+
+// The number printed after a note's name: B#3 and C4 are the same pitch.
+function printedOctave(pc, octave, shift) {
+  return octave + Math.floor((pc - shift) / 12);
+}
+
 // Build the chromatic reference grid: three octave rows (home-1, home, home+1),
-// each holding all 12 semitones C..B as written (Bb-trumpet) pitches.
-function buildChromatic(tonicPc, mode, baseOctave = BASE_OCTAVE) {
-  const preferFlats = FLAT_TONICS.has(tonicPc % 12) || mode === 'minor';
-  const concertFlats = FLAT_TONICS.has((tonicPc - 2 + 12) % 12) || mode === 'minor';
+// each holding the semitones C..B a trumpet can play, as written (Bb) pitches.
+function buildChromatic(tonicPc, mode, scaleName, baseOctave = BASE_OCTAVE) {
+  const names = gridNames(tonicPc, mode, scaleName);
   return [baseOctave - 1, baseOctave, baseOctave + 1].map(octave => {
     const notes = [];
     for (let pc = 0; pc < 12; pc++) {
-      const [primary, alternates] = fingeringFor(pc, octave);
-      notes.push({
-        pc,
-        name: spell(pc, preferFlats),
-        octave,
-        valves: primary,
-        alternates,
-        concert: spell((pc - 2 + 12) % 12, concertFlats),
-      });
+      const [valves, alternates] = fingeringFor(pc, octave);
+      if (valves === null) continue;
+      const { name, shift, concert } = names[pc];
+      notes.push({ pc, name, octave, printed: printedOctave(pc, octave, shift), valves, alternates, concert });
     }
     return { octave, rel: octave - baseOctave, notes };
   });
@@ -212,7 +265,7 @@ function buildChromatic(tonicPc, mode, baseOctave = BASE_OCTAVE) {
 // The selected scale played once, ascending, starting at the tonic in the home
 // octave and resolving on the octave tonic above.
 function scalePlayNotes(tonicPc, mode, scaleName, baseOctave = BASE_OCTAVE) {
-  const preferFlats = FLAT_TONICS.has(tonicPc % 12) || mode === 'minor';
+  const preferFlats = usesFlats(tonicPc, mode);
   const notes = [];
   let prevPc = null;
   let octave = baseOctave;
@@ -263,10 +316,14 @@ function renderResult(data, opts) {
     ? `<div class="songtitle">${escapeHtml(data.title)}${saveBtn}${editBtn}</div>` : '';
 
   const detected = window._detected;
-  const edited = data.concert_key !== detected.concert_key
+  // Name keys from their pitch: older saved songs carry spellings like "Gb minor".
+  const { pc: concertPc, mode } = parseKey(data.concert_key);
+  const trumpetPc = transposeForTrumpet(concertPc);
+  const detectedKey = parseKey(detected.concert_key);
+  const detectedName = keyName(detectedKey.pc, detectedKey.mode);
+  const edited = keyName(concertPc, mode) !== detectedName
     || Math.round(data.bpm) !== Math.round(detected.bpm)
     || JSON.stringify(data.tab || null) !== JSON.stringify(detected.tab || null);
-  const { pc: concertPc, mode } = parseKey(data.concert_key);
   const updateBtn = opts.onUpdate
     ? `<button class="edit-apply" id="editUpdateBtn"${edited ? '' : ' disabled'}>💾 Update saved song</button>` : '';
   const editBar = `
@@ -283,19 +340,19 @@ function renderResult(data, opts) {
       <button class="edit-apply" id="editApply">Apply</button>
       <button class="edit-reset" id="editReset"${edited ? '' : ' disabled'}>Reset to detected</button>
       ${updateBtn}
-      ${edited ? `<small class="edit-detected">detected: ${detected.concert_key}, ${Math.round(detected.bpm)} BPM</small>` : ''}
+      ${edited ? `<small class="edit-detected">detected: ${detectedName}, ${Math.round(detected.bpm)} BPM</small>` : ''}
     </div>`;
 
   const keys = titleHtml + editBar + `
     <div class="keys">
       <div class="keycard">
         <div class="label">Concert Key</div>
-        <div class="value">${data.concert_key}</div>
+        <div class="value">${keyName(concertPc, mode)}</div>
         <small>what the recording is in</small>
       </div>
       <div class="keycard">
         <div class="label">Trumpet Key (Bb)</div>
-        <div class="value">${data.trumpet_key}</div>
+        <div class="value">${keyName(trumpetPc, mode)}</div>
         <small>what you read & play</small>
       </div>
       <div class="keycard">
@@ -314,18 +371,17 @@ function renderResult(data, opts) {
       </div>
     </div>`;
 
-  const trumpetPc = transposeForTrumpet(concertPc);
   window._scaleTonic = trumpetPc;
   window._scaleMode = mode;
   const selected = window._selectedScale || 'Chromatic';
   const inScale = scalePcs(trumpetPc, selected);
 
   const relLabel = { '-1': '−1 octave', '0': 'home octave', '1': '+1 octave' };
-  const rows = buildChromatic(trumpetPc, mode).map(row => {
+  const rows = buildChromatic(trumpetPc, mode, selected).map(row => {
     const cells = row.notes.map(n => {
       const cls = inScale.has(n.pc) ? 'note in-scale' : 'note dimmed';
       return `<div class="${cls}" data-pc="${n.pc}" data-oct="${n.octave}">
-        <div class="nname">${n.name}<span class="noct">${n.octave}</span></div>
+        <div class="nname">${n.name}<span class="noct">${n.printed}</span></div>
         <div class="concert">sounds <b>${n.concert}</b></div>
         ${valveDiagram(n.valves)}
         ${altDiagram(n.alternates)}
@@ -399,12 +455,19 @@ function playTone(freq, start, dur) {
   osc.stop(start + dur);
 }
 
-// Re-highlight the chromatic grid for the currently selected scale, in place
+// Re-highlight and re-label the chromatic grid for the selected scale, in place
 // (no full re-render, so the metronome and edit panel keep their state).
 function updateScaleHighlight() {
-  const inScale = scalePcs(window._scaleTonic, window._selectedScale || 'Chromatic');
+  const selected = window._selectedScale || 'Chromatic';
+  const inScale = scalePcs(window._scaleTonic, selected);
+  const names = gridNames(window._scaleTonic, window._scaleMode, selected);
   document.querySelectorAll('.chromatic .note').forEach(c => {
-    const member = inScale.has(parseInt(c.dataset.pc, 10));
+    const pc = parseInt(c.dataset.pc, 10);
+    const { name, shift, concert } = names[pc];
+    const octave = printedOctave(pc, parseInt(c.dataset.oct, 10), shift);
+    c.querySelector('.nname').innerHTML = `${name}<span class="noct">${octave}</span>`;
+    c.querySelector('.concert b').textContent = concert;
+    const member = inScale.has(pc);
     c.classList.toggle('in-scale', member);
     c.classList.toggle('dimmed', !member);
   });

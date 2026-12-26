@@ -1,21 +1,6 @@
 /* Fingerings by key: pick a key, see every note of it on the trumpet. No song
    needed. Uses the fingering chart and playback in shared.js. */
 
-const KEY_TONICS = {
-  major: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'],
-  minor: ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'],
-};
-const LETTERS = 'CDEFGAB';
-
-// Which letter (counted from the tonic's) each scale step is written on, so a
-// scale reads the way it's printed: E minor has F#, not Gb.
-const SCALE_LETTERS = {
-  'Major Pentatonic': [0, 1, 2, 4, 5],
-  'Minor Pentatonic': [0, 2, 3, 4, 6],
-  'Blues': [0, 2, 3, 4, 4, 6],
-};
-const SEVEN_LETTERS = [0, 1, 2, 3, 4, 5, 6];
-
 const SCALE_LABELS = {
   'Major (Ionian)': 'major',
   'Natural Minor (Aeolian)': 'natural minor',
@@ -32,40 +17,19 @@ const HIGHEST_MIDI = 84;  // written C6
 
 const pretty = name => name[0] + name.slice(1).replace('#', '♯').replace('b', '♭');
 
-// Names for each step of a scale, in order: [{ name, shift }], where shift is
-// the accidental in semitones (needed to number octaves: Cb5 is the key of B4).
-function spellScale(tonic, mode, scaleName) {
-  const tonicPc = SEMITONES[tonic];
-  const flats = tonic.includes('b') || (tonic === 'F')
-    || (mode === 'minor' && ['C', 'D', 'G'].includes(tonic));
-  const letters = SCALE_LETTERS[scaleName] || SEVEN_LETTERS;
-  return SCALE_FORMULAS[scaleName].map((semitones, i) => {
-    const pc = (tonicPc + semitones) % 12;
-    if (scaleName !== 'Chromatic') {
-      const letter = LETTERS[(LETTERS.indexOf(tonic[0]) + letters[i]) % 7];
-      const shift = ((pc - SEMITONES[letter] + 18) % 12) - 6;
-      if (shift === 0) return { name: letter, shift };
-      if (shift === 1) return { name: letter + '#', shift };
-      if (shift === -1) return { name: letter + 'b', shift };
-    }
-    // Chromatic, or a double sharp/flat: use the plain name.
-    return { name: spell(pc, flats), shift: 0 };
-  });
-}
-
 // Every playable note of the scale, grouped into rows that start on the tonic.
-function keyRows(tonic, scaleName, names, baseOctave) {
+function keyRows(tonicPc, scaleName, names, baseOctave) {
   const formula = SCALE_FORMULAS[scaleName];
   const rows = [];
   for (let octave = 2; octave <= 6; octave++) {
-    const tonicMidi = (octave + 1) * 12 + SEMITONES[tonic];
+    const tonicMidi = (octave + 1) * 12 + tonicPc;
     const notes = [];
     formula.forEach((semitones, step) => {
       const midi = tonicMidi + semitones;
       if (midi < LOWEST_MIDI || midi > HIGHEST_MIDI) return;
       const pc = midi % 12;
       const pitchOctave = Math.floor(midi / 12) - 1;
-      const [valves, ...alternates] = FINGERING_CHART[SHARP_NAMES[pc] + pitchOctave];
+      const [valves, alternates] = fingeringFor(pc, pitchOctave);
       notes.push({
         step, pc, pitchOctave, valves, alternates,
         name: names[step].name,
@@ -115,14 +79,15 @@ function readUrl() {
 }
 
 function writeUrl() {
-  const q = new URLSearchParams({ key: KEY_TONICS[state.mode][state.pc], mode: state.mode });
+  const q = new URLSearchParams({ key: tonicName(state.pc, state.mode), mode: state.mode });
   if (state.scale !== SCALES_FOR_MODE[state.mode][0]) q.set('scale', state.scale);
   if (state.concert) q.set('as', 'concert');
   history.replaceState(null, '', '?' + q);
 }
 
 function renderControls() {
-  KEY_TONICS[state.mode].forEach((name, pc) => {
+  SHARP_NAMES.forEach((_, pc) => {
+    const name = tonicName(pc, state.mode);
     rootsEl.querySelector(`[data-root="${pc}"]`).textContent =
       name === 'F#' ? 'F♯/G♭' : pretty(name);
   });
@@ -137,10 +102,9 @@ function renderKey() {
   stopPlayback();
   const { mode, scale } = state;
   const writtenPc = state.concert ? transposeForTrumpet(state.pc) : state.pc;
-  const written = KEY_TONICS[mode][writtenPc];
-  const concert = KEY_TONICS[mode][(writtenPc + 10) % 12];
-  const names = spellScale(written, mode, scale);
-  const concertNames = spellScale(concert, mode, scale);
+  const concertPc = (writtenPc + 10) % 12;
+  const names = spellScale(writtenPc, mode, scale);
+  const concertNames = spellScale(concertPc, mode, scale);
   // Ab to B start low, as in most scale books; from Ab4 up they'd run very high.
   const baseOctave = writtenPc >= 8 ? 3 : BASE_OCTAVE;
 
@@ -150,7 +114,7 @@ function renderKey() {
   window._selectedScale = scale;
   window._scaleOctave = baseOctave;
 
-  const rows = keyRows(written, scale, names, baseOctave).map(row => `
+  const rows = keyRows(writtenPc, scale, names, baseOctave).map(row => `
     <section class="keyrow${row.rel === 0 ? ' main' : ''}">
       <h3>${ROW_LABELS[row.rel]}</h3>
       <div class="keygrid">${row.notes.map(n => noteCard(n, concertNames[n.step].name)).join('')}</div>
@@ -159,8 +123,8 @@ function renderKey() {
   document.getElementById('results').innerHTML = `
     <div class="keyhead">
       <div>
-        <h2>${pretty(written)} ${SCALE_LABELS[scale]}</h2>
-        <p>On trumpet. Sounds as ${pretty(concert)} on a piano.</p>
+        <h2>${pretty(tonicName(writtenPc, mode))} ${SCALE_LABELS[scale]}</h2>
+        <p>On trumpet. Sounds as ${pretty(tonicName(concertPc, mode))} on a piano.</p>
       </div>
       <button type="button" class="play-btn" id="scalePlay">▶ Play</button>
     </div>

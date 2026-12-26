@@ -74,8 +74,15 @@ SCALES_FOR_MODE = {
     ],
 }
 
-# Flat keys (by tonic pitch-class index) where flat spelling reads better.
-_FLAT_TONICS = {1, 3, 5, 6, 8, 10}  # Db, Eb, F, Gb, Ab, Bb
+# Keys (by tonic pitch-class index) written with flats; the rest use sharps.
+_FLAT_KEYS = {
+    "major": {1, 3, 5, 8, 10},     # Db, Eb, F, Ab, Bb
+    "minor": {0, 2, 3, 5, 7, 10},  # C, D, Eb, F, G, Bb
+}
+
+
+def uses_flats(tonic_pc, mode):
+    return tonic_pc % 12 in _FLAT_KEYS["major" if mode == "major" else "minor"]
 
 
 def _spell(pc, prefer_flats):
@@ -87,15 +94,10 @@ def _fingering_for(pc, octave):
 
     Returns (primary, alternates) where primary is a valve list (possibly empty
     for an open note) and alternates is a list of valve lists. Returns
-    (None, []) if the note is outside the playable range entirely. Falls back to
-    the same pitch class one octave down/up so a scale never has a gap.
+    (None, []) if the note is outside the playable range.
     """
-    name = SHARP_NAMES[pc % 12]
-    for oct_try in (octave, octave - 1, octave + 1):
-        if (name, oct_try) in _CHART:
-            combos = _CHART[(name, oct_try)]
-            return combos[0], combos[1:]
-    return None, []
+    combos = _CHART.get((SHARP_NAMES[pc % 12], octave))
+    return (combos[0], combos[1:]) if combos else (None, [])
 
 
 def build_scales(tonic_pc, mode, start_octave=4):
@@ -105,11 +107,10 @@ def build_scales(tonic_pc, mode, start_octave=4):
     "name" is the written pitch the player reads/fingers and "concert" is the
     pitch that actually sounds (a whole step lower).
     """
-    prefer_flats = (tonic_pc % 12) in _FLAT_TONICS or mode == "minor"
+    prefer_flats = uses_flats(tonic_pc, mode)
     # The concert key is a whole step below the written/trumpet key; spell its
     # notes by the concert key's own flat/sharp preference.
-    concert_tonic = (tonic_pc - 2) % 12
-    concert_flats = (concert_tonic % 12) in _FLAT_TONICS or mode == "minor"
+    concert_flats = uses_flats(tonic_pc - 2, mode)
     scale_names = SCALES_FOR_MODE["major" if mode == "major" else "minor"]
 
     def make_note(pc, octave):
@@ -147,7 +148,5 @@ def transpose_for_trumpet(concert_pc):
     return (concert_pc + 2) % 12
 
 
-def key_name(pc, mode, prefer_flats=None):
-    if prefer_flats is None:
-        prefer_flats = (pc % 12) in _FLAT_TONICS or mode == "minor"
-    return f"{_spell(pc, prefer_flats)} {'major' if mode == 'major' else 'minor'}"
+def key_name(pc, mode):
+    return f"{_spell(pc, uses_flats(pc, mode))} {'major' if mode == 'major' else 'minor'}"

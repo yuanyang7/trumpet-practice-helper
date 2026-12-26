@@ -128,8 +128,7 @@ def _prefer_flats(concert_key):
     concert_pc = _NOTE_TO_PC.get(root)
     if concert_pc is None:
         return False
-    trumpet_pc = fng.transpose_for_trumpet(concert_pc)
-    return trumpet_pc in fng._FLAT_TONICS or mode == "minor"
+    return fng.uses_flats(fng.transpose_for_trumpet(concert_pc), mode)
 
 
 @app.route("/transcribe", methods=["POST"])
