@@ -13,27 +13,51 @@ from audio import download_audio, get_metadata
 from key_detection import analyze as analyze_audio, METHODS
 from transcribe import analyze_range
 import fingerings as fng
+import store
 
 app = Flask(__name__)
 
 
-@app.after_request
-def add_cors(resp):
-    # Allow the page to call the API even when opened from a preview pane
-    # (a different origin than the Flask server).
-    resp.headers["Access-Control-Allow-Origin"] = "*"
-    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
-    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    return resp
-
-
 @app.route("/")
-def index():
+def practice():
+    return render_template("practice.html")
+
+
+@app.route("/add")
+def add_song():
     return render_template("index.html")
 
 
-@app.route("/<path:_any>", methods=["OPTIONS"])
-def cors_preflight(_any):
+@app.route("/api/songs", methods=["GET"])
+def songs_list():
+    return jsonify(store.list_songs())
+
+
+@app.route("/api/songs", methods=["POST"])
+def songs_save():
+    body = request.get_json(silent=True)
+    body = body if isinstance(body, dict) else {}
+    title, data = body.get("title"), body.get("data")
+    if not isinstance(title, str) or not title or not isinstance(data, dict):
+        return jsonify({"error": "A song needs a title and its analysis data."}), 400
+    return jsonify(store.save_song(title, body.get("video_id"), data))
+
+
+@app.route("/api/songs/<song_id>", methods=["PATCH"])
+def songs_update(song_id):
+    body = request.get_json(silent=True)
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, dict):
+        return jsonify({"error": "Nothing to update."}), 400
+    song = store.update_song(song_id, data)
+    if song is None:
+        return jsonify({"error": "That song is no longer saved."}), 404
+    return jsonify(song)
+
+
+@app.route("/api/songs/<song_id>", methods=["DELETE"])
+def songs_delete(song_id):
+    store.delete_song(song_id)
     return ("", 204)
 
 
@@ -163,5 +187,9 @@ def transcribe():
 
 
 if __name__ == "__main__":
-    print("Trumpet Practice Helper running at http://127.0.0.1:5001")
-    app.run(host="127.0.0.1", port=5001, debug=True)
+    # Localhost only: phones reach it through scripts/tailscale-serve.sh.
+    # Debug mode exposes a code console in the browser, so it's opt-in.
+    port = int(os.environ.get("TRUMPET_PORT", "5001"))
+    print(f"Trumpet Practice Helper running at http://127.0.0.1:{port}")
+    app.run(host="127.0.0.1", port=port,
+            debug=os.environ.get("TRUMPET_DEBUG") == "1")

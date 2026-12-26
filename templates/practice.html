@@ -10,6 +10,7 @@
 <header>
   <h1><span class="emoji">🎺</span> Practice</h1>
   <p>Your saved songs — pick one and play along.</p>
+  <nav class="pagenav"><a href="/add">Add a song</a></nav>
 </header>
 
 <div class="wrap">
@@ -26,7 +27,6 @@
 <footer>Labels &amp; fingerings are written pitch; playback sounds concert pitch (matches the recording)</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
-<script src="/static/config.js"></script>
 <script src="/static/shared.js"></script>
 <script>
 const statusEl = document.getElementById('status');
@@ -35,7 +35,8 @@ const loadSelect = document.getElementById('loadSelect');
 const loadBtn = document.getElementById('loadBtn');
 const deleteBtn = document.getElementById('deleteBtn');
 
-let songs = [];  // rows from Supabase, kept in sync with the dropdown
+let songs = [];  // saved songs, kept in sync with the dropdown
+let loaded = null;  // the song on screen (the dropdown may have moved on)
 
 wirePlayback();
 wireMetronome();
@@ -44,18 +45,14 @@ wireTransport();
 refreshSaved();
 
 async function refreshSaved() {
-  if (!SB.configured()) {
-    statusEl.className = 'status error';
-    statusEl.textContent = 'Supabase not configured — edit static/config.js with your project URL and anon key.';
-    return;
-  }
   try {
-    songs = await SB.list();
+    songs = await Songs.list();
     loadSelect.innerHTML = songs.map((s, i) =>
       `<option value="${i}">${escapeHtml(s.title)}</option>`).join('');
     loadrow.hidden = songs.length === 0;
     statusEl.className = 'status';
-    statusEl.textContent = songs.length ? '' : 'No saved songs yet — add one from the processing page on your Mac.';
+    if (songs.length) statusEl.textContent = '';
+    else statusEl.innerHTML = 'No saved songs yet. <a href="/add">Add your first song</a>';
   } catch (err) {
     statusEl.className = 'status error';
     statusEl.textContent = err.message;
@@ -65,18 +62,19 @@ async function refreshSaved() {
 loadBtn.addEventListener('click', () => {
   const row = songs[loadSelect.value];
   if (!row) return;
+  loaded = row;
   renderResult(row.data, { onUpdate: updateSavedSong });  // no Save button on the practice page
   statusEl.className = 'status';
   statusEl.textContent = '';
 });
 
 async function updateSavedSong(data, btn) {
-  const row = songs[loadSelect.value];
+  const row = loaded;
   if (!row) return;
   btn.disabled = true;
   btn.textContent = 'Updating…';
   try {
-    const updated = await SB.update(row.id, { data });
+    const updated = await Songs.update(row.id, data);
     row.data = updated.data;
     window._detected = JSON.parse(JSON.stringify(updated.data));
     btn.textContent = '✓ Updated';
@@ -93,7 +91,7 @@ deleteBtn.addEventListener('click', async () => {
   if (!row) return;
   if (!confirm(`Delete "${row.title}"?`)) return;
   try {
-    await SB.remove(row.id);
+    await Songs.remove(row.id);
     document.getElementById('results').innerHTML = '';
     await refreshSaved();
   } catch (err) {

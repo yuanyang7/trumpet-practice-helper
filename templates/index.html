@@ -10,6 +10,7 @@
 <header>
   <h1><span class="emoji">🎺</span> Add a Song</h1>
   <p>Paste a YouTube link — detect the key, then save it for practice.</p>
+  <nav class="pagenav"><a href="/">Practice saved songs</a></nav>
 </header>
 
 <div class="wrap">
@@ -25,18 +26,14 @@
   <div id="results"></div>
 </div>
 
-<footer>Key detection via Krumhansl-Schmuckler · saved songs sync to Supabase for the practice page</footer>
+<footer>Key detection via Krumhansl-Schmuckler · songs are saved on your Mac</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.3/build/cjs/vexflow.js"></script>
-<script src="/static/config.js"></script>
 <script src="/static/shared.js"></script>
 <script>
 const form = document.getElementById('form');
 const statusEl = document.getElementById('status');
 const goBtn = document.getElementById('go');
-
-// Analyze runs on the Mac (yt-dlp/ffmpeg/librosa). "" = same origin.
-const ANALYZE = (window.CONFIG.ANALYZE_API || '').replace(/\/$/, '');
 
 const methodSelect = document.getElementById('method');
 
@@ -46,7 +43,7 @@ wireEdit();
 wireTransport();
 
 // Hide the CNN option if the server doesn't have madmom installed.
-fetch(ANALYZE + '/methods').then(r => r.json()).then(({ methods }) => {
+fetch('/methods').then(r => r.json()).then(({ methods }) => {
   if (!methods.includes('cnn')) {
     methodSelect.querySelector('option[value="cnn"]').remove();
   }
@@ -62,14 +59,14 @@ form.addEventListener('submit', async (e) => {
   goBtn.disabled = true;
 
   try {
-    const res = await fetch(ANALYZE + '/analyze', {
+    const res = await fetch('/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, method: methodSelect.value }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Something went wrong');
-    renderResult(data, { onSave: saveToSupabase });
+    renderResult(data, { onSave: saveSong });
     statusEl.textContent = '';
   } catch (err) {
     statusEl.className = 'status error';
@@ -79,16 +76,11 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-async function saveToSupabase(data, btn) {
-  if (!SB.configured()) {
-    statusEl.className = 'status error';
-    statusEl.textContent = 'Supabase not configured — edit static/config.js with your project URL and anon key.';
-    return;
-  }
+async function saveSong(data, btn) {
   btn.disabled = true;
   btn.textContent = 'Saving…';
   try {
-    await SB.save({ title: data.title, video_id: data.video_id, data });
+    await Songs.save({ title: data.title, video_id: data.video_id, data });
     btn.classList.add('saved');
     btn.textContent = '✓ Saved';
   } catch (err) {

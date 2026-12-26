@@ -4,3 +4,8 @@ __pycache__/
 cache/
 .venv/
 .vercel/
+
+# Saved songs, and backups downloaded from the old Supabase project
+data/
+*.backup.gz
+*.storage.zip
