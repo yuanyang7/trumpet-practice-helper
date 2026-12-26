@@ -71,6 +71,49 @@ def songs_delete(song_id):
     return ("", 204)
 
 
+def _melody_from_request():
+    """(title, data) from the request body, or None if it isn't a melody."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return None
+    title, data = body.get("title"), body.get("data")
+    if not isinstance(title, str) or not title.strip() or not isinstance(data, dict):
+        return None
+    if not isinstance(data.get("notes"), list) or not data["notes"]:
+        return None
+    return title.strip(), data
+
+
+@app.route("/api/melodies", methods=["GET"])
+def melodies_list():
+    return jsonify(store.list_melodies())
+
+
+@app.route("/api/melodies", methods=["POST"])
+def melodies_save():
+    melody = _melody_from_request()
+    if melody is None:
+        return jsonify({"error": "A melody needs a name and at least one note."}), 400
+    return jsonify(store.save_melody(*melody))
+
+
+@app.route("/api/melodies/<melody_id>", methods=["PATCH"])
+def melodies_update(melody_id):
+    melody = _melody_from_request()
+    if melody is None:
+        return jsonify({"error": "A melody needs a name and at least one note."}), 400
+    saved = store.update_melody(melody_id, *melody)
+    if saved is None:
+        return jsonify({"error": "That melody was deleted. Save it again to keep it."}), 404
+    return jsonify(saved)
+
+
+@app.route("/api/melodies/<melody_id>", methods=["DELETE"])
+def melodies_delete(melody_id):
+    store.delete_melody(melody_id)
+    return ("", 204)
+
+
 @app.route("/methods")
 def methods():
     return jsonify({"methods": METHODS})

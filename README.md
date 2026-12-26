@@ -24,12 +24,12 @@ Everything runs on your Mac, and your phone reaches it over Tailscale.
   another instrument, or sing it, near the microphone. Each note shows up as you play
   it, with its trumpet fingering. If the tune doesn't fit the trumpet's range it's moved
   by octaves, and you can move it yourself. Tap a note to change its pitch, remove it or
-  add one beside it (arrow keys, Delete, Enter and Cmd-Z work too). The last melody is
-  kept in that browser.
+  add one beside it (arrow keys, Delete, Enter and Cmd-Z work too). Name a melody
+  and save it to open it again from any of your devices.
 - **Add a song** (`/add`, `templates/index.html`): paste a YouTube link →
   **Analyze** → **💾 Save**. This works from your phone too; the Mac does the work.
 
-Songs are saved in `data/songs.db`, a SQLite file that git ignores. It's the only
+Songs and melodies are saved in `data/songs.db`, a SQLite file that git ignores. It's the only
 copy, so include it in your backups. Shared rendering/playback code lives in
 `static/shared.js`; styling in `static/styles.css`.
 
@@ -89,8 +89,8 @@ is published on Tailscale, because it exposes a code console in the browser).
 - `fingerings.py` — standard Bb-trumpet fingering chart + scale generation.
 - `static/pitch.js` — hears a melody live in the browser (YIN pitch detection plus
   note splitting), fed by `static/mic-worklet.js`. The sound never leaves the device.
-- `store.py` — saved songs in SQLite.
-- `app.py` — Flask server for the pages and the `/api/songs` API.
+- `store.py` — saved songs and melodies in SQLite.
+- `app.py` — Flask server for the pages and the `/api/songs` and `/api/melodies` APIs.
 
 ## Notes & limitations
 

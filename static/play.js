@@ -23,31 +23,50 @@ const statusEl = document.getElementById('status');
 const resultsEl = document.getElementById('results');
 const legendEl = document.getElementById('legend');
 
+const saveForm = document.getElementById('saveForm');
+const titleEl = document.getElementById('title');
+const saveBtn = document.getElementById('saveBtn');
+const saveNote = document.getElementById('saveNote');
+const savedEl = document.getElementById('saved');
+
+const validNotes = notes => Array.isArray(notes)
+  && notes.every(n => n && [n.midi, n.start, n.end].every(Number.isFinite));
+
+// Just what's worth storing, always in the same order so it can be compared.
+const melodyData = ({ notes, octaves }) => ({
+  notes: notes.map(({ midi, start, end }) => ({ midi, start, end })),
+  octaves: Number.isInteger(octaves) ? octaves : null,
+});
+
+// The draft is kept in this browser, so a reload doesn't lose unsaved work.
+function loadDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (validNotes(draft.notes)) {
+      return { ...melodyData(draft), id: draft.id || null, title: draft.title || '' };
+    }
+  } catch (_) { /* nothing kept, or not readable */ }
+  return { notes: [], octaves: null, id: null, title: '' };
+}
+
+function saveDraft() {
+  try {
+    localStorage.setItem(STORAGE_KEY,
+      JSON.stringify({ ...melodyData(melody), id: melody.id, title: melody.title }));
+  } catch (_) { /* private browsing: it just won't be there next time */ }
+}
+
+// The melody on screen.
 // notes: concert pitch, [{ midi, start, end }] in seconds.
 // octaves: how far to move the melody, or null to fit it to the trumpet.
-const melody = load();
+// id: the saved melody this is, or null. title: its name, as typed.
+const melody = loadDraft();
 let selected = -1;    // index of the note being edited
 let undoStack = [];   // earlier versions, for Undo; new notes start it afresh
 let mic = null;       // { stream, ctx, tracker, ... } while listening
-
-function load() {
-  try {
-    const { notes, octaves } = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (notes.every(n => [n.midi, n.start, n.end].every(Number.isFinite))) {
-      return { notes, octaves: Number.isInteger(octaves) ? octaves : null };
-    }
-  } catch (_) { /* nothing saved, or not readable */ }
-  return { notes: [], octaves: null };
-}
-
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      notes: melody.notes.map(({ midi, start, end }) => ({ midi, start, end })),
-      octaves: melody.octaves,
-    }));
-  } catch (_) { /* private browsing: it just won't be there next time */ }
-}
+let saved = null;     // melodies saved on the Mac, or null until they're loaded
+let saving = false;
+let switches = 0;     // counts changes to a different melody
 
 /* ---------------- Fitting the melody to the trumpet ---------------- */
 
@@ -100,6 +119,7 @@ function octaveText(octaves) {
 
 function render() {
   const { notes } = melody;
+  renderSaveForm();
   legendEl.hidden = notes.length === 0;
   listenBtn.textContent = mic ? 'Stop listening' : (notes.length ? 'Keep adding notes' : 'Start listening');
   if (!notes.length) {
@@ -133,7 +153,7 @@ function render() {
         <button type="button" class="quiet-btn" data-do="up" aria-label="Move up an octave"${octaves >= MAX_OCTAVES ? ' disabled' : ''}>+</button>
       </div>
       <button type="button" class="quiet-btn" data-do="undo"${undoStack.length ? '' : ' disabled'}>Undo</button>
-      <button type="button" class="quiet-btn" data-do="clear">Clear melody</button>
+      <button type="button" class="quiet-btn" data-do="clear">New melody</button>
     </div>
     ${phrases.map(cards => `<div class="keygrid phrase">${cards.join('')}</div>`).join('')}
     ${selected >= 0 ? noteBar(trumpetNotes[selected]) : ''}`;
@@ -236,7 +256,7 @@ async function startListening() {
       session.sounding = false;
       session.entry.end = offset + n.end;
       noteCards().forEach(c => c.classList.remove('active'));
-      save();
+      saveDraft();
     },
     onFrame({ level }) { session.level = Math.max(level, session.level * 0.9); },
   });
@@ -287,7 +307,7 @@ function stopListening() {
   levelEl.hidden = true;
   nowEl.hidden = true;
   showStatus('');
-  save();
+  saveDraft();
   render();
 }
 
@@ -333,8 +353,10 @@ function togglePlay(btn) {
   if (!wasPlaying) playMelody(btn);
 }
 
-function remember() {
-  undoStack.push(JSON.stringify({ ...melody, selected }));
+// switched: the next step replaces the melody with a different one.
+function remember(switched = false) {
+  if (switched) switches++;
+  undoStack.push(JSON.stringify({ ...melody, selected, switched }));
   if (undoStack.length > MAX_UNDO) undoStack.shift();
 }
 
@@ -359,6 +381,8 @@ const edits = {
   clear() {
     melody.notes = [];
     melody.octaves = null;
+    melody.id = null;
+    melody.title = '';
     selected = -1;
   },
 };
@@ -400,12 +424,22 @@ function runEdit(action) {
     melody.notes = past.notes;
     melody.octaves = past.octaves;
     selected = past.selected;
+    // Only undoing a clear or an open goes back to a different melody. Undoing
+    // an edit made before saving must not forget that it's saved.
+    if (past.switched) {
+      switches++;
+      melody.id = past.id;
+      melody.title = past.title;
+      if (saved && !savedCopy()) melody.id = null;  // deleted in the meantime
+    }
   } else {
-    remember();
+    remember(action === 'clear');
     heard = edits[action]();
   }
-  save();
+  saveDraft();
   render();
+  renderSaved();
+  showSaveNote('');
   const card = noteCards()[selected];
   if (card) card.scrollIntoView({ block: 'nearest' });
   if (heard) playNote(card);
@@ -479,7 +513,137 @@ document.addEventListener('keydown', e => {
   (noteCards()[selected] || resultsEl.querySelector('[data-do="undo"]') || listenBtn).focus({ preventScroll: true });
 });
 
+/* ---------------- Saving on the Mac ---------------- */
+
+const savedCopy = () => (saved || []).find(m => m.id === melody.id);
+
+// Is there anything here that the saved copy doesn't have?
+function unsaved() {
+  const copy = savedCopy();
+  return !copy || copy.title !== melody.title.trim()
+    || JSON.stringify(melodyData(copy.data)) !== JSON.stringify(melodyData(melody));
+}
+
+function renderSaveForm() {
+  saveForm.hidden = melody.notes.length === 0 || mic !== null;
+  if (titleEl.value.trim() !== melody.title.trim()) titleEl.value = melody.title;
+  const changed = unsaved();
+  saveBtn.disabled = saving || !changed;
+  saveBtn.textContent = saving ? 'Saving…'
+    : !changed ? 'Saved' : (melody.id ? 'Save changes' : 'Save melody');
+}
+
+function showSaveNote(text, isError) {
+  saveNote.className = isError ? 'savenote error' : 'savenote';
+  saveNote.textContent = text;
+}
+
+const shortDate = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+function renderSaved() {
+  savedEl.hidden = !saved || saved.length === 0;
+  if (savedEl.hidden) return;
+  savedEl.querySelector('ul').innerHTML = saved.map(m => {
+    const count = m.data.notes.length;
+    const current = m.id === melody.id;
+    return `<li${current ? ' class="current"' : ''}>
+      <button type="button" class="opensaved" data-open="${escapeHtml(m.id)}"${current ? ' aria-current="true"' : ''}>
+        <span class="savedname">${escapeHtml(m.title)}</span>
+        <span class="savedinfo">${count} note${count === 1 ? '' : 's'}, ${shortDate(m.updated_at)}</span>
+      </button>
+      <button type="button" class="quiet-btn" data-delete="${escapeHtml(m.id)}" aria-label="Delete ${escapeHtml(m.title)}">Delete</button>
+    </li>`;
+  }).join('');
+}
+
+async function refreshSaved() {
+  try {
+    saved = (await Melodies.list()).filter(m => m.data && validNotes(m.data.notes));
+    // Deleted from another device: what's on screen is unsaved again.
+    if (melody.id && !savedCopy()) { melody.id = null; saveDraft(); }
+    renderSaved();
+    renderSaveForm();
+  } catch (err) {
+    showStatus(err.message, true);
+  }
+}
+
+saveForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (saving || !unsaved()) return;
+  if (!melody.title.trim()) {
+    melody.title = `Melody from ${new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+  }
+  const { id } = melody;
+  const during = switches;
+  const body = { title: melody.title.trim(), data: melodyData(melody) };
+  saving = true;
+  showSaveNote('');
+  renderSaveForm();
+  try {
+    const row = await (id ? Melodies.update(id, body) : Melodies.save(body));
+    saved = [row, ...(saved || []).filter(m => m.id !== row.id)];
+    if (!id && switches === during) melody.id = row.id;
+    showSaveNote('Saved on your Mac.');
+  } catch (err) {
+    if (err.status === 404) {  // deleted from another device
+      saved = (saved || []).filter(m => m.id !== id);
+      if (melody.id === id) melody.id = null;
+    }
+    showSaveNote(err.message, true);
+  }
+  saving = false;
+  saveDraft();
+  renderSaved();
+  renderSaveForm();
+});
+
+titleEl.addEventListener('input', () => {
+  melody.title = titleEl.value;
+  showSaveNote('');
+  saveDraft();
+  renderSaveForm();
+});
+
+function openSaved(row) {
+  stopListening();
+  stopMelody();
+  const losing = melody.notes.length > 0 && unsaved();
+  if (melody.notes.length) remember(true); else switches++;
+  Object.assign(melody, melodyData(row.data), { id: row.id, title: row.title });
+  selected = -1;
+  saveDraft();
+  render();
+  renderSaved();
+  showSaveNote(losing ? 'Your last melody wasn’t saved. Press Undo to go back to it.' : '');
+  saveForm.scrollIntoView({ block: 'start' });
+  document.getElementById('melodyPlay').focus({ preventScroll: true });
+}
+
+savedEl.addEventListener('click', async e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const row = saved.find(m => m.id === (btn.dataset.open || btn.dataset.delete));
+  if (!row) return;
+  if (btn.dataset.open) { openSaved(row); return; }
+  if (!confirm(`Delete “${row.title}”? This can’t be undone.`)) return;
+  btn.disabled = true;
+  try {
+    await Melodies.remove(row.id);
+    saved = saved.filter(m => m.id !== row.id);
+    if (melody.id === row.id) { melody.id = null; saveDraft(); }
+    renderSaved();
+    renderSaveForm();
+    (savedEl.querySelector('.opensaved') || listenBtn).focus({ preventScroll: true });
+  } catch (err) {
+    btn.disabled = false;
+    showStatus(err.message, true);
+    statusEl.scrollIntoView({ block: 'nearest' });
+  }
+});
+
 listenBtn.addEventListener('click', () => { if (mic) stopListening(); else startListening(); });
 window.addEventListener('pagehide', stopListening);
 
 render();
+refreshSaved();
