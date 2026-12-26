@@ -28,6 +28,11 @@ def keys():
     return render_template("keys.html")
 
 
+@app.route("/play")
+def play_melody():
+    return render_template("play.html")
+
+
 @app.route("/add")
 def add_song():
     return render_template("index.html")

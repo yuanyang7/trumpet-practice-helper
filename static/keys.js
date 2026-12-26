@@ -15,8 +15,6 @@ const SCALE_LABELS = {
 const LOWEST_MIDI = 54;   // written F#3
 const HIGHEST_MIDI = 84;  // written C6
 
-const pretty = name => name[0] + name.slice(1).replace('#', '♯').replace('b', '♭');
-
 // Every playable note of the scale, grouped into rows that start on the tonic.
 function keyRows(tonicPc, scaleName, names, baseOctave) {
   const formula = SCALE_FORMULAS[scaleName];
@@ -42,23 +40,6 @@ function keyRows(tonicPc, scaleName, names, baseOctave) {
 }
 
 const ROW_LABELS = { '-2': 'Lowest', '-1': 'Lower', '0': 'Main octave', '1': 'Higher', '2': 'Highest' };
-
-function noteCard(n, concertName) {
-  const fingering = n.valves.length ? `valves ${n.valves.join(' and ')}` : 'open, no valves';
-  const alt = n.alternates.map(v => v.join('-')).join(' or ');
-  const valves = [1, 2, 3].map(v =>
-    `<span class="valve${n.valves.includes(v) ? ' on' : ''}">${v}</span>`).join('');
-  const hint = n.valves.length === 0 ? 'open' : (alt ? `or ${alt}` : '');
-  const label = `${pretty(n.name)}${n.octave}, ${fingering}${alt ? `, or valve ${alt}` : ''}, sounds ${pretty(concertName)}`;
-  return `<button type="button" class="note${n.step === 0 ? ' tonic' : ''}"
-      data-pc="${n.pc}" data-oct="${n.pitchOctave}" aria-label="${label}"
-      style="--col:${n.step + 1};--col-narrow:${n.step % 6 + 1};--row-narrow:${Math.floor(n.step / 6) + 1}">
-    <span class="nname">${pretty(n.name)}<span class="noct">${n.octave}</span></span>
-    <span class="concert"><span class="sounds">sounds </span><b>${pretty(concertName)}</b></span>
-    <span class="valves">${valves}</span>
-    <span class="hint">${hint}</span>
-  </button>`;
-}
 
 const keyForm = document.getElementById('keyForm');
 const rootsEl = document.getElementById('roots');
@@ -117,7 +98,10 @@ function renderKey() {
   const rows = keyRows(writtenPc, scale, names, baseOctave).map(row => `
     <section class="keyrow${row.rel === 0 ? ' main' : ''}">
       <h3>${ROW_LABELS[row.rel]}</h3>
-      <div class="keygrid">${row.notes.map(n => noteCard(n, concertNames[n.step].name)).join('')}</div>
+      <div class="keygrid">${row.notes.map(n => noteCard(n, concertNames[n.step].name, {
+        tonic: n.step === 0,
+        style: `--col:${n.step + 1};--col-narrow:${n.step % 6 + 1};--row-narrow:${Math.floor(n.step / 6) + 1}`,
+      })).join('')}</div>
     </section>`).join('');
 
   document.getElementById('results').innerHTML = `
