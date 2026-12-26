@@ -310,8 +310,20 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
 /* One grid per phrase, so a pause in the playing starts a new line. */
 .keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 .phrase + .phrase { margin-top: 1.5rem; }
-.phrase .note { grid-column: auto; cursor: pointer; scroll-margin: 9rem 0 1rem; }
+.phrase .note { grid-column: auto; cursor: pointer; scroll-margin: 9rem 0 10rem; }
 .phrase .selected { border-color: var(--text); }
+
+/* Changing one note: pitch on the left, adding and removing on the right. */
+.notebar {
+  position: sticky; bottom: 0; z-index: 10; margin-top: 1.5rem;
+  padding: .75rem 0 calc(.75rem + env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 2rem;
+  background: var(--bg); border-top: 1px solid var(--border);
+}
+.pitch, .noteedits { display: flex; align-items: center; gap: .5rem; }
+.pitch strong { min-width: 4rem; text-align: center; font-size: 1.5rem; line-height: 1; color: var(--accent); }
+.pitch .noct { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.pitch .quiet-btn { font-variant-numeric: tabular-nums; }
 .phrase .active { border-color: var(--accent); }
 .unreachable .nname, .unreachable .valves { opacity: .5; }
 
@@ -333,6 +345,9 @@ footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2re
   .keygrid.phrase { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
   .keygrid.phrase .valve { width: 15px; }
   .octaves { flex: 1 0 100%; }
+  .pitch, .noteedits { flex: 1 0 100%; flex-wrap: wrap; gap: .25rem; }
+  .pitch .quiet-btn, .noteedits .quiet-btn { flex: 1 1 auto; padding: 0 .4rem; }
+  .noteedits .quiet-btn { padding: 0 .2rem; font-size: .85rem; }
   .listenbar { gap: 1rem; }
   .listenbar.listening .listenctl, .now { flex: 1; width: auto; min-width: 0; }
   .now .note { column-gap: .5rem; }
