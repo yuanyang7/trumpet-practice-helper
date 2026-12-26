@@ -23,6 +23,11 @@ def practice():
     return render_template("practice.html")
 
 
+@app.route("/keys")
+def keys():
+    return render_template("keys.html")
+
+
 @app.route("/add")
 def add_song():
     return render_template("index.html")

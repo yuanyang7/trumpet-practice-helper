@@ -418,7 +418,8 @@ async function playSelectedScale(btn) {
   btn.classList.add('playing');
   btn.textContent = '■ Stop';
 
-  const notes = scalePlayNotes(window._scaleTonic, window._scaleMode, window._selectedScale || 'Chromatic');
+  const notes = scalePlayNotes(window._scaleTonic, window._scaleMode,
+    window._selectedScale || 'Chromatic', window._scaleOctave);
   const noteDur = 0.4;
   const step = 0.42;
   const t0 = audioCtx.currentTime + 0.05;

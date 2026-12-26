@@ -214,3 +214,76 @@ button:disabled { opacity: .5; cursor: progress; }
 
 .navlink { display: block; text-align: center; color: var(--accent); font-size: .85rem; margin-top: .5rem; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2rem 1rem; }
+
+
+/* ---------------- Fingerings by key (/keys) ---------------- */
+.keyform { display: flex; flex-wrap: wrap; gap: 1.25rem 2rem; margin-bottom: 2rem; }
+.keyform fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.keyform .roots { flex: 1 0 100%; }
+.keyform legend, .keyform .field > label {
+  display: block; padding: 0; margin-bottom: .4rem; color: var(--muted); font-size: .875rem;
+}
+.choices { display: flex; gap: .25rem; }
+#roots { display: grid; grid-template-columns: repeat(12, 1fr); }
+.choices label { position: relative; cursor: pointer; touch-action: manipulation; }
+.choices input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choices span {
+  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 .9rem;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--panel); font-weight: 600;
+}
+#roots span { padding: 0 .1rem; }
+.choices input:checked + span { background: var(--accent); border-color: var(--accent); color: #1a1206; }
+.choices input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+.choices label:active span { transform: scale(.97); }
+.keyform select {
+  min-height: 44px; padding: 0 .8rem; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); font: inherit;
+}
+.keyform select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.keyhead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.keyhead h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; text-wrap: balance; }
+.keyhead p { margin: .2rem 0 0; color: var(--muted); }
+.keyhead .play-btn { flex: none; font-family: inherit; min-height: 44px; min-width: 6rem; font-size: 1rem; }
+.keyhead .play-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* One column per scale step, so the same note lines up across octaves. */
+.keyrow { margin-bottom: 1.25rem; }
+.keyrow h3 { margin: 0 0 .4rem; font-size: .875rem; font-weight: 500; color: var(--muted); }
+.keyrow.main h3 { color: var(--text); font-weight: 600; }
+.keygrid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: .5rem; }
+.keygrid .note {
+  grid-column: var(--col); width: auto; min-width: 0; padding: .6rem 0 .4rem; color: var(--text); font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; font-weight: 400; touch-action: manipulation;
+}
+.keygrid .nname { font-size: 1.25rem; line-height: 1.2; }
+.keygrid .tonic .nname { color: var(--accent); }
+.keygrid .concert { font-size: .8rem; }
+.keygrid .hint { min-height: 1.2rem; margin-top: .2rem; font-size: .8rem; line-height: 1.2rem; color: var(--muted); }
+.keygrid .note:active { transform: scale(.97); }
+.keygrid .note:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.keylegend { max-width: 60ch; margin: 1.5rem 0 0; color: var(--muted); font-size: .9rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .choices label:hover input:not(:checked) + span, .keyform select:hover, .keygrid .note:hover { border-color: var(--accent); }
+}
+@media (max-width: 640px) {
+  .keyform { gap: 1rem; }
+  .keyform .field { flex: 1; min-width: 0; }
+  .keyform select { width: 100%; }
+  #roots { grid-template-columns: repeat(6, 1fr); }
+  .keygrid { gap: .25rem; }
+  .keygrid .sounds { display: none; }
+  .keygrid .note { border-radius: 8px; }
+  .keygrid .valves { gap: 1px; }
+  .keygrid .valve { width: 13px; height: 24px; border-width: 1px; }
+  .wide .keygrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wide .keygrid .note { grid-column: var(--col-narrow); grid-row: var(--row-narrow); }
+}
+@media (max-width: 360px) {
+  .keygrid .valve { width: 11px; }
+  .keygrid .nname { font-size: 1.1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choices label:active span, .keygrid .note:active { transform: none; }
+}
